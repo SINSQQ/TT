@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نطق مصطلحات التمريض</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; }
+        
+        .term-card {
+            transition: all 0.3s ease;
+        }
+        
+        .term-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .correct-answer {
+            border: 2px solid #10B981;
+            background-color: #ECFDF5;
+        }
+        
+        .wrong-answer {
+            border: 2px solid #EF4444;
+            background-color: #FEF2F2;
+        }
+        
+        .option-correct {
+            background-color: #10B981 !important;
+            color: white !important;
+        }
+        
+        .option-wrong {
+            background-color: #EF4444 !important;
+            color: white !important;
+        }
+        
+        .settings-panel {
+            transition: all 0.3s ease;
+        }
+        
+        .test-option {
+            transition: all 0.2s ease;
+        }
+        
+        .test-option:hover {
+            transform: scale(1.02);
+        }
+        
+        .pulse-correct {
+            animation: pulseCorrect 2s;
+        }
+        
+        @keyframes pulseCorrect {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .speech-btn {
+            transition: all 0.2s ease;
+        }
+        
+        .speech-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .turtle-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .turtle-btn:hover {
+            transform: scale(1.1) rotate(-10deg);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .shake {
+            animation: shake 0.5s;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        
+        .gif-container {
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .result-gif {
+            max-height: 180px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        const TERMS = [
+            { ar: "بطن", en: "abdomen" },
+            { ar: "فتق بطني", en: "abdominal hernia" },
+            { ar: "عمليات بطنية", en: "abdominal operations" },
+            { ar: "إجهاض", en: "abortion" },
+            { ar: "أنسجة مقشوطة", en: "abraded tissues" },
+            { ar: "سحجات", en: "abrasions" },
+            { ar: "امتصاص", en: "absorption" },
+            { ar: "سوء استعمال / إساءة استعمال", en: "abuse" },
+            { ar: "نزيف عارض", en: "accidental haemorrhage" },
+            { ar: "حمض الخليك", en: "acetic acid" },
+            { ar: "أسيتون", en: "acetone" },
+            { ar: "حمض الأسيتيل ساليسيليك", en: "acetylsalicylic acid" },
+            { ar: "حب الشباب", en: "acne" },
+            { ar: "مناعة مكتسبة", en: "acquired immunity" },
+            { ar: "مناعة فعالة", en: "active immunity" },
+            { ar: "التهاب القصبات الحاد", en: "acute bronchitis" },
+            { ar: "قصور القلب الحاد", en: "acute heart failure" },
+            { ar: "التهاب حاد", en: "acute inflammation" },
+            { ar: "التهاب الكبد الحاد", en: "acute hepatitis" },
+            { ar: "ذات الرئة الحاد", en: "acute pneumonia" },
+            { ar: "التهاب اللوزتين الحاد", en: "acute tonsillitis" },
+            { ar: "إدمان", en: "addiction" },
+            { ar: "نسيج ضام دهني", en: "adipose connective tissue" },
+            { ar: "مراهقة", en: "adolescence" },
+            { ar: "الغدة الكظرية", en: "adrenal gland" },
+            { ar: "عمر", en: "age" },
+            { ar: "ندرة المحببات", en: "agranulocytosis" },
+            { ar: "مجرى الهواء", en: "airway" },
+            { ar: "زلال", en: "albumin" },
+            { ar: "زلال بولي", en: "albuminuria" },
+            { ar: "طحالب", en: "algae" },
+            { ar: "قناة هضمية", en: "alimentary canal" },
+        ];
+
+        function useVoices() {
+            const [voices, setVoices] = useState([]);
+            useEffect(() => {
+                function load() {
+                    const v = window.speechSynthesis.getVoices();
+                    setVoices(v);
+                }
+                load();
+                window.speechSynthesis.onvoiceschanged = load;
+                return () => {
+                    window.speechSynthesis.onvoiceschanged = null;
+                };
+            }, []);
+            return voices;
+        }
+
+        function speak(text, voice, rate = 1, pitch = 1, volume = 1) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            if (voice) u.voice = voice;
+            u.rate = rate;
+            u.pitch = pitch;
+            u.volume = volume;
+            window.speechSynthesis.speak(u);
+        }
+
+        function NursingTermsTTS() {
+            const allVoices = useVoices();
+            const [query, setQuery] = useState("");
+            const [rate, setRate] = useState(0.7);
+            const [pitch, setPitch] = useState(1);
+            const [volume, setVolume] = useState(1);
+            const [englishVoiceURI, setEnglishVoiceURI] = useState(null);
+            const [arabicVoiceURI, setArabicVoiceURI] = useState(null);
+            const [speakLang, setSpeakLang] = useState("en");
+            const [favorites, setFavorites] = useState([]);
+            const [isTesting, setIsTesting] = useState(false);
+            const [testTermIndex, setTestTermIndex] = useState(null);
+            const [showResult, setShowResult] = useState(false);
+            const [isCorrect, setIsCorrect] = useState(false);
+            const [score, setScore] = useState(0);
+            const [totalTests, setTotalTests] = useState(0);
+            const [showSettings, setShowSettings] = useState(false);
+            const [options, setOptions] = useState([]);
+            const [selectedOption, setSelectedOption] = useState(null);
+            const [showGif, setShowGif] = useState(null);
+
+            const englishVoices = useMemo(
+                () => allVoices.filter(v => (v.lang?.toLowerCase() ?? "").startsWith("en")),
+                [allVoices]
+            );
+            const arabicVoices = useMemo(
+                () => allVoices.filter(v => (v.lang?.toLowerCase() ?? "").startsWith("ar")),
+                [allVoices]
+            );
+
+            useEffect(() => {
+                if (!englishVoiceURI && englishVoices.length) {
+                    const preferred = englishVoices.find(v => v.name.includes("Google") || v.name.includes("Microsoft")) || englishVoices[0];
+                    setEnglishVoiceURI(preferred.voiceURI);
+                }
+                if (!arabicVoiceURI && arabicVoices.length) {
+                    const preferred = arabicVoices.find(v => v.name.includes("Google") || v.name.includes("Microsoft")) || arabicVoices[0];
+                    setArabicVoiceURI(preferred.voiceURI);
+                }
+            }, [englishVoices, arabicVoices, englishVoiceURI, arabicVoiceURI]);
+
+            const englishVoice = useMemo(
+                () => allVoices.find(v => v.voiceURI === englishVoiceURI),
+                [allVoices, englishVoiceURI]
+            );
+            const arabicVoice = useMemo(
+                () => allVoices.find(v => v.voiceURI === arabicVoiceURI),
+                [allVoices, arabicVoiceURI]
+            );
+
+            const filtered = useMemo(() => {
+                const q = query.trim().toLowerCase();
+                if (!q) return TERMS;
+                return TERMS.filter(t =>
+                    t.en.toLowerCase().includes(q) || t.ar.toLowerCase().includes(q)
+                );
+            }, [query]);
+
+            const handleSpeak = (term, slow = false) => {
+                const text = speakLang === "en" ? term.en : term.ar;
+                const voice = speakLang === "en" ? englishVoice : arabicVoice;
+                speak(text, voice, slow ? 0.5 : rate, pitch, volume);
+            };
+
+            const toggleFavorite = (key) => {
+                setFavorites(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
+            };
+
+            // إنشاء خيارات متعددة للاختبار
+            const generateOptions = (correctTerm) => {
+                // إنشاء مجموعة من المصطلحات العشوائية
+                const otherTerms = TERMS.filter(t => 
+                    t.en !== correctTerm.en && t.ar !== correctTerm.ar
+                ).sort(() => 0.5 - Math.random()).slice(0, 3);
+                
+                // إضافة الإجابة الصحيحة
+                const allOptions = [...otherTerms, correctTerm];
+                
+                // خلط الخيارات
+                return allOptions.sort(() => 0.5 - Math.random());
+            };
+
+            const startTest = () => {
+                setIsTesting(true);
+                const randomIndex = Math.floor(Math.random() * TERMS.length);
+                setTestTermIndex(randomIndex);
+                setShowResult(false);
+                setSelectedOption(null);
+                setShowGif(null);
+                
+                // إنشاء خيارات للاختيار من بينها
+                const correctTerm = TERMS[randomIndex];
+                setOptions(generateOptions(correctTerm));
+                
+                // نطق السؤال تلقائياً عند بدء الاختبار
+                setTimeout(() => {
+                    handleSpeak(correctTerm);
+                }, 500);
+            };
+
+            const checkAnswer = (option) => {
+                if (testTermIndex === null || showResult) return;
+                
+                setSelectedOption(option);
+                const term = TERMS[testTermIndex];
+                const correct = speakLang === "en" 
+                    ? option.ar === term.ar 
+                    : option.en === term.en;
+                
+                setIsCorrect(correct);
+                setShowResult(true);
+                setTotalTests(prev => prev + 1);
+                
+                if (correct) {
+                    setScore(prev => prev + 1);
+                    setShowGif("correct");
+                    
+                    // الانتقال تلقائياً للسؤال التالي بعد ثانيتين
+                    setTimeout(() => {
+                        const newIndex = Math.floor(Math.random() * TERMS.length);
+                        setTestTermIndex(newIndex);
+                        setShowResult(false);
+                        setSelectedOption(null);
+                        setShowGif(null);
+                        setOptions(generateOptions(TERMS[newIndex]));
+                        
+                        // نطق السؤال الجديد تلقائياً
+                        setTimeout(() => {
+                            handleSpeak(TERMS[newIndex]);
+                        }, 300);
+                    }, 2500);
+                } else {
+                    setShowGif("wrong");
+                    
+                    // إخفاء GIF بعد 3 ثوانٍ
+                    setTimeout(() => {
+                        setShowGif(null);
+                    }, 3000);
+                }
+            };
+
+            const skipQuestion = () => {
+                const newIndex = Math.floor(Math.random() * TERMS.length);
+                setTestTermIndex(newIndex);
+                setShowResult(false);
+                setSelectedOption(null);
+                setShowGif(null);
+                setOptions(generateOptions(TERMS[newIndex]));
+                
+                // نطق السؤال الجديد تلقائياً
+                setTimeout(() => {
+                    handleSpeak(TERMS[newIndex]);
+                }, 300);
+            };
+
+            const endTest = () => {
+                setIsTesting(false);
+                setTestTermIndex(null);
+                setShowResult(false);
+                setSelectedOption(null);
+                setShowGif(null);
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50 text-gray-900">
+                    <header className="sticky top-0 z-10 bg-white/80 backdrop-blur border-b">
+                        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+                            <div>
+                                <h1 className="text-2xl md:text-3xl font-bold">🩺 نطق مصطلحات التمريض (English/Arabic TTS)</h1>
+                                <p className="text-sm text-gray-600 mt-1">انقر على أي بطاقة لسماع النطق. اختر الصوت والسرعة المناسبة.</p>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end w-full md:w-auto">
+                                <div className="flex-1">
+                                    <label className="text-xs text-gray-600">بحث</label>
+                                    <input
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        placeholder="ابحث بالعربية أو الإنجليزية..."
+                                        className="w-full rounded-2xl border px-4 py-2 focus:outline-none focus:ring"
+                                    />
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => setSpeakLang("en")}
+                                        className={`px-3 py-2 rounded-2xl border ${speakLang === "en" ? "bg-black text-white" : "bg-white"}`}
+                                        title="Speak English"
+                                    >EN</button>
+                                    <button
+                                        onClick={() => setSpeakLang("ar")}
+                                        className={`px-3 py-2 rounded-2xl border ${speakLang === "ar" ? "bg-black text-white" : "bg-white"}`}
+                                        title="Speak Arabic"
+                                    >AR</button>
+                                    
+                                    <button
+                                        onClick={() => setShowSettings(!showSettings)}
+                                        className={`px-3 py-2 rounded-2xl border ${showSettings ? "bg-gray-200" : "bg-white"} hover:bg-gray-100`}
+                                        title="الإعدادات"
+                                    >⚙️</button>
+                                    
+                                    <button
+                                        onClick={isTesting ? endTest : startTest}
+                                        className={`px-3 py-2 rounded-2xl border ${isTesting ? "bg-red-100" : "bg-blue-100"} hover:${isTesting ? "bg-red-200" : "bg-blue-200"}`}
+                                        title={isTesting ? "إنهاء الاختبار" : "بدء الاختبار"}
+                                    >{isTesting ? "❌" : "🧪"}</button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-6xl mx-auto px-4 py-6">
+                        {showSettings && (
+                            <section className="mb-6 p-4 bg-white rounded-2xl shadow-sm border settings-panel">
+                                <h2 className="font-semibold mb-3">⚙️ إعدادات الصوت</h2>
+                                <div className="grid sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="text-xs text-gray-600">صوت الإنجليزية</label>
+                                        <select
+                                            value={englishVoiceURI ?? ""}
+                                            onChange={(e) => setEnglishVoiceURI(e.target.value)}
+                                            className="w-full rounded-xl border px-3 py-2"
+                                        >
+                                            {englishVoices.map(v => (
+                                                <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-gray-600">صوت العربية</label>
+                                        <select
+                                            value={arabicVoiceURI ?? ""}
+                                            onChange={(e) => setArabicVoiceURI(e.target.value)}
+                                            className="w-full rounded-xl border px-3 py-2"
+                                        >
+                                            {arabicVoices.map(v => (
+                                                <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-gray-600">السرعة (بطيء ← سريع)</label>
+                                        <input
+                                            type="range"
+                                            min={0.3}
+                                            max={1.4}
+                                            step={0.05}
+                                            value={rate}
+                                            onChange={(e) => setRate(parseFloat(e.target.value))}
+                                            className="w-full"
+                                        />
+                                        <div className="text-xs">{rate.toFixed(2)}</div>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-gray-600">حدة الصوت (Pitch)</label>
+                                        <input
+                                            type="range"
+                                            min={0.7}
+                                            max={1.3}
+                                            step={0.05}
+                                            value={pitch}
+                                            onChange={(e) => setPitch(parseFloat(e.target.value))}
+                                            className="w-full"
+                                        />
+                                        <div className="text-xs">{pitch.toFixed(2)}</div>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-gray-600">مستوى الصوت (Volume)</label>
+                                        <input
+                                            type="range"
+                                            min={0.2}
+                                            max={1}
+                                            step={0.05}
+                                            value={volume}
+                                            onChange={(e) => setVolume(parseFloat(e.target.value))}
+                                            className="w-full"
+                                        />
+                                        <div className="text-xs">{volume.toFixed(2)}</div>
+                                    </div>
+
+                                    <div className="flex items-center gap-3">
+                                        <button
+                                            onClick={() => window.speechSynthesis.cancel()}
+                                            className="px-3 py-2 rounded-xl border hover:bg-gray-100"
+                                        >إيقاف الصوت</button>
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {isTesting ? (
+                            <section className="mb-6">
+                                <div className="p-6 bg-white rounded-2xl shadow-sm border text-center">
+                                    <h2 className="font-semibold text-xl mb-4">🧪 اختبر معرفتك</h2>
+                                    
+                                    <div className="flex justify-center items-center gap-4 mb-6">
+                                        <div className="text-lg">
+                                            النتيجة: <span className="font-bold">{score}</span> / <span>{totalTests}</span>
+                                        </div>
+                                        <button
+                                            onClick={skipQuestion}
+                                            className="px-3 py-1 rounded-xl border hover:bg-gray-100 text-sm"
+                                        >تخطي السؤال</button>
+                                    </div>
+                                    
+                                    {testTermIndex !== null && (
+                                        <>
+                                            <div className="mb-6 p-4 bg-gray-100 rounded-xl">
+                                                <p className="text-lg font-medium">
+                                                    ما هو ترجمة "<span className="text-blue-600">{speakLang === "en" ? TERMS[testTermIndex].en : TERMS[testTermIndex].ar}</span>"؟
+                                                </p>
+                                            </div>
+                                            
+                                            <div className="flex justify-center gap-3 mb-6">
+                                                <button
+                                                    onClick={() => handleSpeak(TERMS[testTermIndex])}
+                                                    className="speech-btn px-4 py-2 rounded-xl border hover:bg-blue-50 flex items-center gap-2"
+                                                    title="استمع مرة أخرى"
+                                                >
+                                                    <span className="text-2xl">🔊</span>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleSpeak(TERMS[testTermIndex], true)}
+                                                    className="turtle-btn px-4 py-2 rounded-xl border hover:bg-blue-50 flex items-center gap-2"
+                                                    title="استمع ببطء"
+                                                >
+                                                    <span className="text-2xl">🐢</span>
+                                                </button>
+                                            </div>
+                                            
+                                            <div className="max-w-md mx-auto mb-6 grid gap-3">
+                                                {options.map((option, index) => {
+                                                    const isSelected = selectedOption === option;
+                                                    const isAnswerCorrect = showResult && 
+                                                        (speakLang === "en" 
+                                                            ? option.ar === TERMS[testTermIndex].ar 
+                                                            : option.en === TERMS[testTermIndex].en);
+                                                    
+                                                    let buttonClass = "test-option w-full py-3 rounded-xl border bg-white hover:bg-gray-50";
+                                                    
+                                                    if (showResult) {
+                                                        if (isAnswerCorrect) {
+                                                            buttonClass += " option-correct pulse-correct";
+                                                        } else if (isSelected && !isAnswerCorrect) {
+                                                            buttonClass += " option-wrong shake";
+                                                        }
+                                                    } else if (isSelected) {
+                                                        buttonClass += " bg-blue-100";
+                                                    }
+                                                    
+                                                    return (
+                                                        <button
+                                                            key={index}
+                                                            onClick={() => !showResult && checkAnswer(option)}
+                                                            className={buttonClass}
+                                                            disabled={showResult}
+                                                        >
+                                                            {speakLang === "en" ? option.ar : option.en}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            
+                                            {showGif === "correct" && (
+                                                <div className="my-4 fade-in">
+                                                    <div className="gif-container">
+                                                        <img 
+                                                            src="https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExbnA0dmpqY29xdHQ4dGg4c3MycDJqbWxwczVuZzJxNHRhZnFiYmVhNCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/1APhJbUG2cnVia2W7d/giphy.gif" 
+                                                            alt="Correct answer" 
+                                                            className="result-gif"
+                                                        />
+                                                    </div>
+                                                    <p className="text-green-600 font-bold mt-2">إجابة صحيحة!</p>
+                                                </div>
+                                            )}
+                                            
+                                            {showGif === "wrong" && (
+                                                <div className="my-4 fade-in">
+                                                    <div className="gif-container">
+                                                        <img 
+                                                            src="https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExbTFyNnN0cWMxYWxobnhxaXI3enNndnRmaWk0bTUxZTcwM3AzenQwayZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/1ynTBA7kwtjUicymPa/giphy.gif" 
+                                                            alt="Incorrect answer" 
+                                                            className="result-gif"
+                                                        />
+                                                    </div>
+                                                    <p className="text-red-600 font-bold mt-2">إجابة خاطئة!</p>
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </section>
+                        ) : (
+                            <>
+                                <section className="grid gap-4 md:grid-cols-2 mb-6">
+                                    <div className="p-4 bg-white rounded-2xl shadow-sm border">
+                                        <h2 className="font-semibold mb-3">⭐ المفضلة</h2>
+                                        {favorites.length === 0 ? (
+                                            <p className="text-sm text-gray-500">لا توجد عناصر في المفضلة بعد. اضغط على النجمة بجانب أي مصطلح لإضافته.</p>
+                                        ) : (
+                                            <ul className="flex flex-wrap gap-2">
+                                                {favorites.map(key => {
+                                                    const t = TERMS.find(x => x.en === key);
+                                                    if (!t) return null;
+                                                    return (
+                                                        <li key={key} className="px-3 py-1 rounded-full bg-gray-100 border text-sm">
+                                                            {t.en}
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                        )}
+                                    </div>
+
+                                    <div className="p-4 bg-white rounded-2xl shadow-sm border">
+                                        <h2 className="font-semibold mb-3">ℹ️ معلومات</h2>
+                                        <p className="text-sm text-gray-600">
+                                            هذا التطبيق يساعدك على تعلم مصطلحات التمريض باللغتين الإنجليزية والعربية.
+                                            يمكنك النقر على أي مصطلح لسماع نطقه، وإضافته إلى المفضلة، واختبار معرفتك.
+                                        </p>
+                                        <div className="mt-3 flex gap-2">
+                                            <button
+                                                onClick={() => setShowSettings(true)}
+                                                className="px-3 py-2 rounded-xl border hover:bg-gray-100 text-sm"
+                                            >
+                                                عرض الإعدادات
+                                            </button>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section className="mt-6">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <h2 className="font-semibold">📚 المصطلحات ({filtered.length})</h2>
+                                        <div className="text-xs text-gray-500">انقر البطاقة للتشغيل • زر EN/AR يحدد اللغة</div>
+                                    </div>
+
+                                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        {filtered.map((t) => {
+                                            const key = t.en;
+                                            const isFav = favorites.includes(key);
+                                            return (
+                                                <div
+                                                    key={key}
+                                                    className="term-card p-4 rounded-2xl border bg-white shadow-sm"
+                                                >
+                                                    <div className="flex items-start justify-between gap-3 mb-3">
+                                                        <div className="flex-1">
+                                                            <div className="font-semibold text-base">{t.en}</div>
+                                                            <div className="text-sm text-gray-600 mt-1">{t.ar}</div>
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs px-2 py-1 rounded-full border">{speakLang.toUpperCase()}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleFavorite(key)}
+                                                                className={`px-2 py-1 rounded-full border text-xs ${isFav ? "bg-yellow-100" : "bg-white"}`}
+                                                                title={isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
+                                                            >{isFav ? "★" : "☆"}</button>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    <div className="flex justify-between gap-2">
+                                                        <button
+                                                            onClick={() => handleSpeak(t)}
+                                                            className="speech-btn flex-1 px-3 py-2 rounded-xl border hover:bg-blue-50 flex items-center justify-center gap-2 text-sm"
+                                                            title="استمع للنطق الطبيعي"
+                                                        >
+                                                            <span className="text-xl">🔊</span> استمع
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleSpeak(t, true)}
+                                                            className="turtle-btn flex-1 px-3 py-2 rounded-xl border hover:bg-blue-50 flex items-center justify-center gap-2 text-sm"
+                                                            title="استمع للنطق البطيء"
+                                                        >
+                                                            <span className="text-xl">🐢</span> بطيء
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            </>
+                        )}
+                    </main>
+
+                    <footer className="max-w-6xl mx-auto px-4 py-4 text-center text-sm text-gray-500 border-t">
+                        تم تطويره باستخدام تقنية Text-to-Speech المتوفرة في المتصفح
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<NursingTermsTTS />);
+    </script>
+</body>
+</html>
